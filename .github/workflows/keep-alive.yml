@@ -1,0 +1,30 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    - cron: '0 10 * * *' # Täglich um 10:00 UTC
+  workflow_dispatch:
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase
+        run: |
+          URL=$(echo "${{ secrets.VITE_SUPABASE_URL }}" | sed 's/\/$//')
+          echo "Pinging: $URL"
+
+          STATUS=$(curl -s -o response_body.txt -w "%{http_code}" \
+            "$URL/rest/v1/links?limit=1" \
+            -H "apikey: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}")
+
+          echo "Status: $STATUS"
+          cat response_body.txt
+
+          if [[ "$STATUS" -ge 200 && "$STATUS" -lt 300 ]]; then
+            echo "Success: Supabase is awake!"
+          else
+            echo "Error: Supabase did not respond correctly."
+            exit 1
+          fi

@@ -1,0 +1,99 @@
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,100..900;1,100..900&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 5% 5%;
+    --foreground: 0 0% 95%;
+
+    --card: 240 4% 9%;
+    --card-foreground: 0 0% 95%;
+
+    --popover: 240 4% 9%;
+    --popover-foreground: 0 0% 95%;
+
+    --primary: 0 0% 95%;
+    --primary-foreground: 240 5% 5%;
+
+    --secondary: 240 3% 12%;
+    --secondary-foreground: 0 0% 95%;
+
+    --muted: 240 3% 15%;
+    --muted-foreground: 0 0% 50%;
+
+    --accent: 0 0% 95%;
+    --accent-foreground: 240 5% 5%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 95%;
+
+    --border: 0 0% 100% / 0.08;
+    --input: 0 0% 100% / 0.08;
+    --ring: 0 0% 95%;
+
+    --radius: 0.25rem;
+
+    --sidebar-background: 240 4% 9%;
+    --sidebar-foreground: 0 0% 95%;
+    --sidebar-primary: 0 0% 95%;
+    --sidebar-primary-foreground: 240 5% 5%;
+    --sidebar-accent: 240 3% 15%;
+    --sidebar-accent-foreground: 0 0% 95%;
+    --sidebar-border: 0 0% 100% / 0.08;
+    --sidebar-ring: 0 0% 95%;
+
+    /* Custom tokens */
+    --surface: 240 4% 9%;
+    --surface-hover: 240 3% 12%;
+    --stroke: 0 0% 100% / 0.08;
+    --stroke-hover: 0 0% 100% / 0.2;
+    --spotlight: 0 0% 95%;
+    --obsidian: 240 5% 5%;
+
+    font-family: 'Hanken Grotesk', sans-serif;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+@layer components {
+  .font-mono-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .link-card {
+    @apply bg-card border border-border transition-all duration-400 cursor-pointer;
+  }
+
+  .link-card:hover {
+    @apply border-border;
+    background-color: hsl(var(--surface-hover));
+    border-color: hsl(var(--stroke-hover));
+    transform: translateY(-1px);
+    box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.5);
+  }
+
+  .animate-spin-slow {
+    animation: spin 3s linear infinite;
+  }
+}
+
+@layer utilities {
+  .duration-400 {
+    transition-duration: 400ms;
+  }
+}

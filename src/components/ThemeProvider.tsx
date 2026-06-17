@@ -1,0 +1,167 @@
+import { useEffect } from "react";
+import { useSiteSettings } from "@/hooks/useLinks";
+
+// Convert hex to HSL string for CSS variables
+function hexToHsl(hex: string): string | null {
+  hex = hex.replace("#", "");
+  if (hex.length !== 6) return null;
+  const r = parseInt(hex.substring(0, 2), 16) / 255;
+  const g = parseInt(hex.substring(2, 4), 16) / 255;
+  const b = parseInt(hex.substring(4, 6), 16) / 255;
+
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0, s = 0;
+  const l = (max + min) / 2;
+
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+      case g: h = ((b - r) / d + 2) / 6; break;
+      case b: h = ((r - g) / d + 4) / 6; break;
+    }
+  }
+
+  return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
+}
+
+// Derive lighter/darker variants
+function adjustLightness(hsl: string, amount: number): string {
+  const parts = hsl.match(/([\d.]+)\s+([\d.]+)%\s+([\d.]+)%/);
+  if (!parts) return hsl;
+  const h = parseFloat(parts[1]);
+  const s = parseFloat(parts[2]);
+  const l = Math.min(100, Math.max(0, parseFloat(parts[3]) + amount));
+  return `${h} ${s}% ${l}%`;
+}
+
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const { data: settings } = useSiteSettings();
+
+  // Favicon der Seite setzen (vom Profil-Tab im Admin pflegbar)
+  useEffect(() => {
+    const href = settings?.favicon;
+    if (!href) return;
+    let link = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      document.head.appendChild(link);
+    }
+    link.href = href;
+  }, [settings?.favicon]);
+
+  useEffect(() => {
+    if (!settings) return;
+    const root = document.documentElement;
+
+    // Background color
+    const bg = settings.theme_background;
+    if (bg) {
+      const hsl = hexToHsl(bg);
+      if (hsl) {
+        root.style.setProperty("--background", hsl);
+        root.style.setProperty("--obsidian", hsl);
+        // Base fallbacks just in case
+        root.style.setProperty("--secondary", adjustLightness(hsl, 7));
+        root.style.setProperty("--muted", adjustLightness(hsl, 10));
+      }
+    }
+
+    // Text color
+    const text = settings.theme_text;
+    if (text) {
+      const hsl = hexToHsl(text);
+      if (hsl) {
+        root.style.setProperty("--foreground", hsl);
+        // We guess muted foreground is slightly lighter/darker depending on theme, 
+        // but passing it as an opacity might be safer. For now just use standard text.
+        root.style.setProperty("--muted-foreground", hsl); 
+      }
+    }
+
+    // Card background
+    const cardBg = settings.theme_card_bg;
+    if (cardBg) {
+      const hsl = hexToHsl(cardBg);
+      if (hsl) {
+        root.style.setProperty("--card", hsl);
+        root.style.setProperty("--surface", hsl);
+        root.style.setProperty("--popover", hsl);
+      }
+    } else if (bg) {
+        const bgHsl = hexToHsl(bg);
+        if (bgHsl) {
+          root.style.setProperty("--card", adjustLightness(bgHsl, 4));
+          root.style.setProperty("--surface", adjustLightness(bgHsl, 4));
+          root.style.setProperty("--popover", adjustLightness(bgHsl, 4));
+        }
+    }
+
+    // Card text
+    const cardText = settings.theme_card_text;
+    if (cardText) {
+      const hsl = hexToHsl(cardText);
+      if (hsl) {
+        root.style.setProperty("--card-foreground", hsl);
+        root.style.setProperty("--popover-foreground", hsl);
+      }
+    }
+
+    // Hover/Accent color
+    const accent = settings.theme_accent;
+    if (accent) {
+      const hsl = hexToHsl(accent);
+      if (hsl) {
+        root.style.setProperty("--accent", hsl);
+        root.style.setProperty("--ring", hsl);
+        root.style.setProperty("--surface-hover", hsl);
+        root.style.setProperty("--stroke-hover", hsl);
+      }
+    } else if (bg) {
+        const bgHsl = hexToHsl(bg);
+        if (bgHsl) {
+            root.style.setProperty("--surface-hover", adjustLightness(bgHsl, 7));
+        }
+    }
+
+    // Card border radius
+    const radius = settings.theme_radius;
+    if (radius) {
+      root.style.setProperty("--radius", radius);
+    }
+
+    // Font family
+    const font = settings.theme_font;
+    if (font) {
+      root.style.setProperty("--font-body", font);
+      root.style.fontFamily = `${font}, sans-serif`;
+    }
+
+    return () => {
+      // Clean up inline styles on unmount
+      root.style.removeProperty("--foreground");
+      root.style.removeProperty("--muted-foreground");
+      root.style.removeProperty("--card-foreground");
+      root.style.removeProperty("--popover-foreground");
+      root.style.removeProperty("--stroke-hover");
+      root.style.removeProperty("--accent");
+      root.style.removeProperty("--ring");
+      root.style.removeProperty("--background");
+      root.style.removeProperty("--obsidian");
+      root.style.removeProperty("--card");
+      root.style.removeProperty("--surface");
+      root.style.removeProperty("--surface-hover");
+      root.style.removeProperty("--secondary");
+      root.style.removeProperty("--muted");
+      root.style.removeProperty("--popover");
+      root.style.removeProperty("--radius");
+      root.style.removeProperty("--font-body");
+      root.style.fontFamily = "";
+    };
+  }, [settings]);
+
+  return <>{children}</>;
+}
