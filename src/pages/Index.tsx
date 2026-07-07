@@ -1,5 +1,7 @@
 import { useLinks, useSiteSettings, useIsAdmin } from "@/hooks/useLinks";
 import { LinkCard } from "@/components/LinkCard";
+import { ThemedBackground } from "@/components/ThemedBackground";
+import { is3DVariant, type ThemeVariant } from "@/lib/themeDefaults";
 import { Link } from "react-router-dom";
 import { Settings } from "lucide-react";
 
@@ -22,8 +24,22 @@ const Index = () => {
   const profileBio = settings?.profile_bio || "";
   const profileImage = settings?.profile_image || "https://picsum.photos/200/200";
 
+  const variant = (settings?.theme_variant as ThemeVariant) || "standard";
+  const is3D = is3DVariant(variant);
+
   return (
-    <div className="min-h-screen flex flex-col items-center py-12 px-5 relative">
+    <div
+      className={`min-h-screen flex flex-col items-center py-12 px-5 relative${
+        is3D ? " themed-3d" : ""
+      }`}
+    >
+      {is3D && (
+        <ThemedBackground
+          variant={variant}
+          accent={settings?.theme_accent}
+          background={settings?.theme_background}
+        />
+      )}
       {isAdmin && (
         <Link
           to="/admin"
@@ -34,7 +50,7 @@ const Index = () => {
       )}
 
       {/* Profile */}
-      <header className="flex flex-col items-center mb-10 text-center">
+      <header className="relative z-10 flex flex-col items-center mb-10 text-center">
         <div className="relative mb-4">
           <div className="size-20 rounded-full bg-card p-1 border border-border">
             <img
@@ -55,7 +71,7 @@ const Index = () => {
       </header>
 
       {/* Links */}
-      <main className="w-full max-w-md flex flex-col gap-3">
+      <main className="relative z-10 w-full max-w-md flex flex-col gap-3">
         {links && links.length > 0 ? (
           links.map((link) => <LinkCard key={link.id} link={link} />)
         ) : (

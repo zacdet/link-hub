@@ -42,6 +42,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Plus, Trash2, LogOut, GripVertical } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { Database } from "@/integrations/supabase/types";
+import { THEME_VARIANTS, DEFAULT_DESIGN, type ThemeVariant } from "@/lib/themeDefaults";
 
 type LinkType = Database["public"]["Enums"]["link_type"];
 
@@ -180,6 +181,7 @@ export default function Admin() {
   const [themeBackground, setThemeBackground] = useState("#0d0d0e");
   const [themeRadius, setThemeRadius] = useState("0.25rem");
   const [themeFont, setThemeFont] = useState("Hanken Grotesk");
+  const [themeVariant, setThemeVariant] = useState<ThemeVariant>("standard");
 
   useEffect(() => {
     if (settings) {
@@ -194,6 +196,7 @@ export default function Admin() {
       setThemeBackground(settings.theme_background || "#0d0d0e");
       setThemeRadius(settings.theme_radius || "0.25rem");
       setThemeFont(settings.theme_font || "Hanken Grotesk");
+      setThemeVariant((settings.theme_variant as ThemeVariant) || "standard");
     }
   }, [settings]);
 
@@ -277,11 +280,23 @@ export default function Admin() {
         updateSetting.mutateAsync({ key: "theme_background", value: themeBackground }),
         updateSetting.mutateAsync({ key: "theme_radius", value: themeRadius }),
         updateSetting.mutateAsync({ key: "theme_font", value: themeFont }),
+        updateSetting.mutateAsync({ key: "theme_variant", value: themeVariant }),
       ]);
       toast.success("Design gespeichert");
     } catch {
       toast.error("Fehler beim Speichern");
     }
+  };
+
+  const handleResetDesign = () => {
+    setThemeText(DEFAULT_DESIGN.theme_text);
+    setThemeCardBg(DEFAULT_DESIGN.theme_card_bg);
+    setThemeCardText(DEFAULT_DESIGN.theme_card_text);
+    setThemeAccent(DEFAULT_DESIGN.theme_accent);
+    setThemeBackground(DEFAULT_DESIGN.theme_background);
+    setThemeRadius(DEFAULT_DESIGN.theme_radius);
+    setThemeFont(DEFAULT_DESIGN.theme_font);
+    toast.success('Auf Standardfarben zurückgesetzt – zum Übernehmen "Design speichern" klicken');
   };
 
   const handleLogout = async () => {
@@ -658,6 +673,33 @@ export default function Admin() {
                 DESIGN ANPASSUNGEN
               </h2>
 
+              {/* Theme-Variante */}
+              <div className="space-y-2">
+                <label className="font-mono-label text-muted-foreground">
+                  THEME
+                </label>
+                <Select
+                  value={themeVariant}
+                  onValueChange={(v) => setThemeVariant(v as ThemeVariant)}
+                >
+                  <SelectTrigger className="bg-background border-border">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {THEME_VARIANTS.map((t) => (
+                      <SelectItem key={t.id} value={t.id}>
+                        {t.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Standard = klassischer Look. Fluid / Particles / Minimal nutzen
+                  animierte 3D-Hintergründe – Hintergrund- und Akzentfarbe steuern
+                  deren Optik mit.
+                </p>
+              </div>
+
               {/* Accent Color */}
               <div className="space-y-2">
                 <label className="font-mono-label text-muted-foreground">
@@ -825,6 +867,13 @@ export default function Admin() {
 
               <Button onClick={handleSaveDesign} className="w-full">
                 Design speichern
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleResetDesign}
+                className="w-full"
+              >
+                Wiederherstellen
               </Button>
             </div>
           </div>

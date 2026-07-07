@@ -1,0 +1,285 @@
+/* ============================================================
+   /v2 Showcase – "Obsidian Aurora"
+   Alles unter .v2 gescoped, damit die Live-App unberuehrt bleibt.
+   ============================================================ */
+
+.v2 {
+  --v2-bg: #07070a;
+  --v2-ink: #f4f2ee;
+  --v2-muted: #9b97a3;
+  --v2-line: rgba(244, 242, 238, 0.1);
+  --v2-glass: rgba(20, 19, 26, 0.42);
+  --v2-glass-edge: rgba(244, 242, 238, 0.14);
+  --v2-accent: #c8a86b; /* warmes Gold als Akzent */
+
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  background: var(--v2-bg);
+  color: var(--v2-ink);
+  font-family: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* WebGL-Canvas als fixierter Hintergrund.
+   !important, weil react-three-fiber inline position:relative setzt. */
+.v2-canvas {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 0 !important;
+}
+
+/* Feines Film-Grain ueber allem fuer Textur/Tiefe */
+.v2-grain {
+  position: fixed;
+  inset: -50%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: v2-grain-shift 0.6s steps(2) infinite;
+}
+@keyframes v2-grain-shift {
+  0% { transform: translate(0, 0); }
+  100% { transform: translate(2%, -1%); }
+}
+
+/* Vignette fuer Fokus zur Mitte */
+.v2-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    120% 90% at 50% 40%,
+    transparent 40%,
+    rgba(0, 0, 0, 0.55) 100%
+  );
+}
+
+.v2-content {
+  position: relative;
+  z-index: 2;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(2.5rem, 6vh, 5rem) 1.5rem 2rem;
+  /* Maus-Events fallen zur Canvas durch (Particles-Parallax);
+     interaktive Kinder schalten pointer-events wieder ein. */
+  pointer-events: none;
+}
+.v2-content a,
+.v2-content button {
+  pointer-events: auto;
+}
+
+/* ---------- Varianten-Umschalter ---------- */
+.v2-switch {
+  position: fixed;
+  top: clamp(1rem, 3vh, 1.75rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  border-radius: 999px;
+  background: var(--v2-glass);
+  border: 1px solid var(--v2-glass-edge);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+.v2-switch button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--v2-muted);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.3s ease, background 0.3s ease;
+}
+.v2-switch button:hover { color: var(--v2-ink); }
+.v2-switch button[data-active="true"] {
+  color: #0c0a07;
+  background: var(--v2-accent);
+}
+
+/* ---------- Profil-Header ---------- */
+.v2-header {
+  text-align: center;
+  margin-bottom: clamp(2rem, 5vh, 3.25rem);
+  max-width: 30rem;
+}
+.v2-avatar {
+  width: 92px;
+  height: 92px;
+  margin: 0 auto 1.4rem;
+  border-radius: 50%;
+  padding: 3px;
+  background: linear-gradient(140deg, var(--v2-accent), transparent 60%);
+}
+.v2-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+.v2-name {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(2.6rem, 9vw, 3.8rem);
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.7rem;
+}
+.v2-name em {
+  font-style: italic;
+  color: var(--v2-accent);
+}
+.v2-bio {
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--v2-muted);
+  max-width: 26ch;
+  margin: 0 auto;
+  text-wrap: balance;
+}
+
+/* ---------- Link-Liste ---------- */
+.v2-links {
+  width: 100%;
+  max-width: 27rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.v2-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.15rem;
+  border-radius: 16px;
+  text-decoration: none;
+  color: var(--v2-ink);
+  background: var(--v2-glass);
+  border: 1px solid var(--v2-glass-edge);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  box-shadow: 0 16px 40px -24px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
+  will-change: transform;
+  transition: border-color 0.35s ease, background 0.35s ease;
+}
+/* Schimmernder Lichtstreif beim Hover */
+.v2-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    18rem 18rem at var(--mx, 50%) var(--my, 50%),
+    rgba(200, 168, 107, 0.16),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.v2-card:hover {
+  border-color: rgba(200, 168, 107, 0.5);
+}
+.v2-card:hover::before { opacity: 1; }
+
+.v2-card-label {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.58rem;
+  letter-spacing: 0.22em;
+  color: var(--v2-accent);
+  margin-bottom: 0.35rem;
+  display: block;
+}
+.v2-card-title {
+  font-size: 1.02rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.v2-card-sub {
+  font-size: 0.8rem;
+  color: var(--v2-muted);
+  margin-top: 0.15rem;
+}
+.v2-card-meta {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.7rem;
+  color: var(--v2-muted);
+  white-space: nowrap;
+}
+.v2-card-arrow {
+  flex-shrink: 0;
+  width: 1.4rem;
+  height: 1.4rem;
+  display: grid;
+  place-items: center;
+  color: var(--v2-muted);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.35s ease;
+}
+.v2-card:hover .v2-card-arrow {
+  transform: translateX(4px);
+  color: var(--v2-ink);
+}
+
+/* "Minimal"-Variante: ruhigere, flachere Cards */
+.v2[data-variant="minimal"] .v2-card {
+  background: rgba(244, 242, 238, 0.03);
+  border-radius: 4px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  border-color: var(--v2-line);
+}
+.v2[data-variant="minimal"] .v2-name {
+  letter-spacing: -0.02em;
+}
+
+/* ---------- Watermark ---------- */
+.v2-watermark {
+  margin-top: auto;
+  padding-top: 3.5rem;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.3em;
+  color: var(--v2-muted);
+  opacity: 0.4;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+/* Switcher auf schmalen Screens kompakter, darf umbrechen */
+@media (max-width: 480px) {
+  .v2-switch {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100vw - 2rem);
+  }
+  .v2-switch button {
+    padding: 0.45rem 0.7rem;
+    font-size: 0.58rem;
+    letter-spacing: 0.1em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-grain { animation: none; }
+  .v2-card, .v2-card-arrow { transition: none; }
+}

@@ -7,6 +7,8 @@ export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
     port: 8080,
+    // erlaubt Cloudflare-Quick-Tunnel (zum Testen auf dem Handy)
+    allowedHosts: [".trycloudflare.com"],
     hmr: {
       overlay: false,
     },

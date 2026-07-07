@@ -87,6 +87,18 @@
     box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.5);
   }
 
+  /* Glas-Optik der Cards, wenn ein 3D-Theme aktiv ist */
+  .themed-3d .link-card {
+    background-color: hsl(var(--card) / 0.42);
+    backdrop-filter: blur(14px) saturate(135%);
+    -webkit-backdrop-filter: blur(14px) saturate(135%);
+    border-color: rgba(244, 242, 238, 0.14);
+    box-shadow: 0 16px 40px -24px rgba(0, 0, 0, 0.9);
+  }
+  .themed-3d .link-card:hover {
+    background-color: hsl(var(--card) / 0.58);
+  }
+
   .animate-spin-slow {
     animation: spin 3s linear infinite;
   }
