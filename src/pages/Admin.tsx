@@ -171,6 +171,7 @@ export default function Admin() {
   const [profileBio, setProfileBio] = useState("");
   const [profileImage, setProfileImage] = useState("");
   const [favicon, setFavicon] = useState("");
+  const [siteTitle, setSiteTitle] = useState("");
   const [activeTab, setActiveTab] = useState<"links" | "profile" | "design">("links");
 
   // Design state
@@ -189,6 +190,7 @@ export default function Admin() {
       setProfileBio(settings.profile_bio || "");
       setProfileImage(settings.profile_image || "");
       setFavicon(settings.favicon || "");
+      setSiteTitle(settings.site_title || "");
       setThemeText(settings.theme_text || "#f2f2f2");
       setThemeCardBg(settings.theme_card_bg || "#1a1a1c");
       setThemeCardText(settings.theme_card_text || "#f2f2f2");
@@ -263,6 +265,7 @@ export default function Admin() {
         updateSetting.mutateAsync({ key: "profile_bio", value: profileBio }),
         updateSetting.mutateAsync({ key: "profile_image", value: profileImage }),
         updateSetting.mutateAsync({ key: "favicon", value: favicon }),
+        updateSetting.mutateAsync({ key: "site_title", value: siteTitle }),
       ]);
       toast.success("Einstellungen gespeichert");
     } catch {
@@ -633,6 +636,20 @@ export default function Admin() {
                     className="size-20 rounded-full object-cover"
                   />
                 )}
+              </div>
+              <div className="space-y-2">
+                <label className="font-mono-label text-muted-foreground">
+                  TAB-TITEL
+                </label>
+                <Input
+                  placeholder="z.B. BreFaK Links - 82. BuFaK Bremen 2026"
+                  value={siteTitle}
+                  onChange={(e) => setSiteTitle(e.target.value)}
+                  className="bg-background border-border"
+                />
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Titel im Browser-Tab. Leer lassen für den Standardtitel der Seite.
+                </p>
               </div>
               <div className="space-y-2">
                 <label className="font-mono-label text-muted-foreground">

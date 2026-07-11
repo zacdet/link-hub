@@ -40,6 +40,13 @@ function adjustLightness(hsl: string, amount: number): string {
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const { data: settings } = useSiteSettings();
 
+  // Browser-Tab-Titel setzen (vom Profil-Tab im Admin pflegbar)
+  useEffect(() => {
+    const title = settings?.site_title?.trim();
+    if (!title) return;
+    document.title = title;
+  }, [settings?.site_title]);
+
   // Favicon der Seite setzen (vom Profil-Tab im Admin pflegbar)
   useEffect(() => {
     const href = settings?.favicon;
