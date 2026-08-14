@@ -1,30 +1,97 @@
 name: Keep Supabase Alive
 
+# Warum zwei Schritte?
+#
+# Ein reiner REST-Ping verhindert die Free-Plan-Pause nicht. Im Schwesterprojekt
+# helfi-manager liess sich das nachweisen: Supabase quittiert den Ping mit HTTP 200
+# und loggt ihn im API-Gateway, trotzdem pausierte das Projekt dort dreimal 3-4 Tage
+# nach einem erfolgreichen Ping — weit innerhalb der 7-Tage-Grenze. Gateway-Traffic
+# allein setzt die Inaktivitaetsuhr also nicht zurueck.
+#
+# Dass dieser Workflow bisher trotzdem gruen lief, liegt sehr wahrscheinlich an
+# echtem Besucher-Traffic, nicht am Ping. Faellt der Traffic mal weg, pausiert das
+# Projekt. Schritt 1 erzeugt deshalb echte Schreiblast auf der Datenbank.
+#
+# Pausiert = DNS-Eintrag weg = curl kann den Host nicht aufloesen. Nur ein manuelles
+# "Restore project" im Supabase-Dashboard bringt es zurueck, der Ping selbst kann
+# sich nicht mehr durchschlagen.
+#
+# ACHTUNG: GitHub deaktiviert schedule-Workflows nach 60 Tagen ohne Commit im Repo.
+
 on:
   schedule:
     - cron: '0 10 * * *' # Täglich um 10:00 UTC
   workflow_dispatch:
 
+concurrency:
+  group: keep-alive
+  cancel-in-progress: false
+
 jobs:
   keep-alive:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Supabase
+      - name: Postgres-Heartbeat (echte DB-Aktivität)
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          URL=$(echo "${{ secrets.VITE_SUPABASE_URL }}" | sed 's/\/$//')
-          echo "Pinging: $URL"
+          if [ -z "$DB_URL" ]; then
+            echo "::error title=Secret fehlt oder ist leer::SUPABASE_DB_URL ist leer. Haeufigste Ursache: 'gh secret set' ohne Terminal liest den Wert von stdin, bekommt sofort EOF und legt ein leeres Secret an - ohne Fehlermeldung. Secret ueber die GitHub-Weboberflaeche setzen (Settings -> Secrets and variables -> Actions). Wert: Session-Pooler-String aus dem Supabase-Dashboard (Connect -> Direct connection -> Session pooler)."
+            exit 1
+          fi
 
-          STATUS=$(curl -s -o response_body.txt -w "%{http_code}" \
+          # Haeufige Paste-Fehler abfangen, bevor psql mit kryptischem Fehler abbricht.
+          case "$DB_URL" in
+            postgresql://*|postgres://*) ;;
+            *) echo "::error title=Kein Connection-String::SUPABASE_DB_URL beginnt nicht mit postgresql://"; exit 1 ;;
+          esac
+          case "$DB_URL" in
+            *'[YOUR-PASSWORD]'*) echo "::error title=Platzhalter nicht ersetzt::Im Connection-String steht noch [YOUR-PASSWORD]."; exit 1 ;;
+          esac
+          case "$DB_URL" in
+            *db.*.supabase.co*) echo "::error title=Falscher Host::Das ist die Direktverbindung. Sie ist IPv6-only, GitHub-Runner erreichen sie nicht. Session-Pooler verwenden (Host endet auf .pooler.supabase.com)."; exit 1 ;;
+          esac
+
+          psql "$DB_URL" -v ON_ERROR_STOP=1 --no-psqlrc <<'SQL'
+          -- Siehe supabase/migrations/20260814120000_add_keepalive_table.sql.
+          -- Hier selbstheilend wiederholt, damit der Workflow auch dann laeuft,
+          -- wenn die Migration noch nicht eingespielt wurde.
+          create table if not exists public.keepalive (
+            id         smallint primary key,
+            last_ping  timestamptz not null default now()
+          );
+          alter table public.keepalive enable row level security;
+
+          insert into public.keepalive (id, last_ping)
+          values (1, now())
+          on conflict (id) do update set last_ping = now();
+
+          select 'Heartbeat: ' || last_ping as ergebnis from public.keepalive where id = 1;
+          SQL
+
+      - name: REST-API prüfen
+        # Läuft auch, wenn der Heartbeat scheiterte — so zeigt ein Lauf immer beide Schichten.
+        if: always()
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          URL="${SUPABASE_URL%/}"
+
+          code=$(curl -sS -o response_body.txt -w '%{http_code}' \
+            --max-time 30 --retry 3 --retry-delay 5 --retry-all-errors \
             "$URL/rest/v1/links?limit=1" \
-            -H "apikey: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}")
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_KEY") || {
+              echo "::error title=Supabase nicht erreichbar::Hostname loest nicht auf bzw. keine Verbindung. Das Projekt ist mit hoher Wahrscheinlichkeit PAUSIERT — im Supabase-Dashboard auf 'Restore project' klicken."
+              exit 1
+            }
 
-          echo "Status: $STATUS"
+          echo "HTTP $code"
           cat response_body.txt
+          echo
 
-          if [[ "$STATUS" -ge 200 && "$STATUS" -lt 300 ]]; then
-            echo "Success: Supabase is awake!"
-          else
-            echo "Error: Supabase did not respond correctly."
+          if [ "$code" != "200" ]; then
+            echo "::error title=Unerwarteter Statuscode::REST-API antwortet mit HTTP $code statt 200."
             exit 1
           fi
