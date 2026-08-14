@@ -1,4 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,100..900;1,100..900&family=JetBrains+Mono:wght@400;500&display=swap');
+/* Schriften werden per <link> in index.html geladen, nicht per @import.
+   Ein CSS-@import wird erst entdeckt, nachdem dieses Stylesheet geladen ist,
+   und haengt damit einen zweiten render-blockierenden Roundtrip hintendran. */
 
 @tailwind base;
 @tailwind components;

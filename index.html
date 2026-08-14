@@ -6,25 +6,51 @@
     <title>BreFaK Links - 82. BuFaK Bremen 2026</title>
     <meta name="description" content="Alle wichtigen Dokumente und Links für die 82. BuFaK in Bremen 2026 auf einen Blick.">
     <meta name="author" content="StugA" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <!-- favicon.png ist 1000x1000 und 216 kB - als Tab-Icon war das mehr Traffic
+         als das gesamte JS-Bundle. Fuers Icon reichen 64 px; die grosse Datei
+         bleibt fuer og:image, das nur Crawler laden. -->
+    <link rel="icon" type="image/png" href="/icon-64.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
-    <!-- Fonts for the /v2 showcase (Instrument Serif display, Hanken body, JetBrains Mono labels) -->
+    <!--
+      Titel und Favicon sind im Admin pflegbar und liegen in der Datenbank. Der
+      echte Wert steht erst fest, wenn Bundle geladen UND Supabase geantwortet
+      hat - bis dahin saehe man den obigen Fallback. Deshalb wird der zuletzt
+      bekannte Wert gespiegelt und hier vor dem ersten Paint gesetzt.
+      Geschrieben wird er in src/components/ThemeProvider.tsx.
+    -->
+    <script>
+      try {
+        var t = localStorage.getItem("site_title");
+        if (t) document.title = t;
+        var f = localStorage.getItem("site_favicon");
+        if (f) {
+          var l = document.querySelector("link[rel~='icon']");
+          if (l) l.href = f;
+        }
+      } catch (e) {
+        /* localStorage gesperrt (Private Mode) - dann bleibt der Fallback stehen */
+      }
+    </script>
+
+    <!-- Hanken Grotesk (Body) und JetBrains Mono (Labels) braucht die Hauptseite.
+         Instrument Serif nur /v2 und wird dort in v2.css nachgeladen. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
 
     <meta property="og:type" content="website" />
     <meta property="og:title" content="BreFaK Links - 82. BuFaK Bremen 2026">
     <meta property="og:description" content="Alle wichtigen Dokumente und Links für die 82. BuFaK in Bremen 2026 auf einen Blick.">
-    <meta property="og:image" content="/favicon.png">
+    <meta property="og:image" content="https://links.stugawiwi.de/favicon.png">
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="BreFaK Links - 82. BuFaK Bremen 2026">
     <meta name="twitter:description" content="Alle wichtigen Dokumente und Links für die 82. BuFaK in Bremen 2026 auf einen Blick.">
-    <meta name="twitter:image" content="/favicon.png">
+    <meta name="twitter:image" content="https://links.stugawiwi.de/favicon.png">
 </head>
 
   <body>

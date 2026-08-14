@@ -40,11 +40,19 @@ function adjustLightness(hsl: string, amount: number): string {
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const { data: settings } = useSiteSettings();
 
-  // Browser-Tab-Titel setzen (vom Profil-Tab im Admin pflegbar)
+  // Browser-Tab-Titel setzen (vom Profil-Tab im Admin pflegbar).
+  // Zusaetzlich spiegeln, damit das Inline-Skript in index.html ihn beim
+  // naechsten Aufruf schon vor dem ersten Paint setzen kann - sonst blitzt
+  // bis zur Supabase-Antwort der fest verdrahtete Fallback-Titel auf.
   useEffect(() => {
     const title = settings?.site_title?.trim();
     if (!title) return;
     document.title = title;
+    try {
+      localStorage.setItem("site_title", title);
+    } catch {
+      /* Private Mode: dann eben ohne Spiegel */
+    }
   }, [settings?.site_title]);
 
   // Favicon der Seite setzen (vom Profil-Tab im Admin pflegbar)
@@ -58,6 +66,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       document.head.appendChild(link);
     }
     link.href = href;
+    try {
+      localStorage.setItem("site_favicon", href);
+    } catch {
+      /* siehe oben */
+    }
   }, [settings?.favicon]);
 
   useEffect(() => {

@@ -3,6 +3,10 @@
    Alles unter .v2 gescoped, damit die Live-App unberuehrt bleibt.
    ============================================================ */
 
+/* Instrument Serif wird ausschliesslich hier verwendet. Da diese Datei am
+   lazy geladenen V2-Chunk haengt, zahlt nur der Besuch von /v2 dafuer. */
+@import url("https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap");
+
 .v2 {
   --v2-bg: #07070a;
   --v2-ink: #f4f2ee;
