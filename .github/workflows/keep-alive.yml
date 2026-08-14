@@ -35,9 +35,12 @@ jobs:
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
+          # Bewusst nur eine Warnung, kein Fehler: dieser Workflow lief vorher
+          # zuverlaessig gruen. Ein fehlendes Secret darf ihn nicht schlechter
+          # machen als vorher - der REST-Schritt prueft weiterhin alles Noetige.
           if [ -z "$DB_URL" ]; then
-            echo "::error title=Secret fehlt oder ist leer::SUPABASE_DB_URL ist leer. Haeufigste Ursache: 'gh secret set' ohne Terminal liest den Wert von stdin, bekommt sofort EOF und legt ein leeres Secret an - ohne Fehlermeldung. Secret ueber die GitHub-Weboberflaeche setzen (Settings -> Secrets and variables -> Actions). Wert: Session-Pooler-String aus dem Supabase-Dashboard (Connect -> Direct connection -> Session pooler)."
-            exit 1
+            echo "::warning title=Heartbeat uebersprungen::SUPABASE_DB_URL ist nicht gesetzt, es laeuft nur der REST-Ping. Zum Aktivieren: Session-Pooler-String aus dem Supabase-Dashboard (Connect -> Direct connection -> Session pooler) als Repo-Secret hinterlegen. Achtung: 'gh secret set' ohne Terminal legt kommentarlos ein LEERES Secret an - ueber die Weboberflaeche setzen."
+            exit 0
           fi
 
           # Haeufige Paste-Fehler abfangen, bevor psql mit kryptischem Fehler abbricht.
