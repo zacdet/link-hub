@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useSiteSettings } from "@/hooks/useLinks";
+import { useSiteSettingsWithCache } from "@/lib/localCache";
 
 // Convert hex to HSL string for CSS variables
 function hexToHsl(hex: string): string | null {
@@ -38,7 +38,9 @@ function adjustLightness(hsl: string, amount: number): string {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const { data: settings } = useSiteSettings();
+  // Aus dem lokalen Spiegel (src/lib/localCache.ts), damit das Theme bei
+  // Wiederbesuchen sofort steht und nicht erst nach der Supabase-Antwort sprang.
+  const { data: settings } = useSiteSettingsWithCache();
 
   // Browser-Tab-Titel setzen (vom Profil-Tab im Admin pflegbar).
   // Zusaetzlich spiegeln, damit das Inline-Skript in index.html ihn beim
@@ -72,6 +74,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       /* siehe oben */
     }
   }, [settings?.favicon]);
+
+  // Hintergrund-/Card-Farben spiegeln (analog site_title), damit das statische
+  // Geraest in index.html schon vor dem ersten Paint im richtigen Theme
+  // erscheint statt als weisse Leerflaeche.
+  useEffect(() => {
+    if (!settings) return;
+    try {
+      if (settings.theme_background) {
+        localStorage.setItem("site_theme_background", settings.theme_background);
+      }
+      if (settings.theme_card_bg) {
+        localStorage.setItem("site_theme_card_bg", settings.theme_card_bg);
+      }
+    } catch {
+      /* Private Mode: dann eben ohne Spiegel */
+    }
+  }, [settings]);
 
   useEffect(() => {
     if (!settings) return;

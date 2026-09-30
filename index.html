@@ -13,11 +13,36 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <!--
-      Titel und Favicon sind im Admin pflegbar und liegen in der Datenbank. Der
-      echte Wert steht erst fest, wenn Bundle geladen UND Supabase geantwortet
-      hat - bis dahin saehe man den obigen Fallback. Deshalb wird der zuletzt
-      bekannte Wert gespiegelt und hier vor dem ersten Paint gesetzt.
-      Geschrieben wird er in src/components/ThemeProvider.tsx.
+      Werte fuer das statische Geruest in #root (siehe unten): kein weisser Rand
+      und Theme-Hintergrund, solange das Bundle noch laedt. Das Inline-Skript
+      darunter ueberschreibt sie, wenn ein gespiegeltes Theme vorliegt.
+      Tailwind setzt spaeter body { background: hsl(var(--background)) } - eine
+      Klasse schlaegt den Element-Selektor.
+    -->
+    <style>
+      :root {
+        --boot-bg: #0d0d0e; /* = --background des Standard-Themes */
+        --boot-card: #161618;
+        --boot-border: rgba(255, 255, 255, 0.08);
+        --boot-muted: #252527;
+      }
+
+      html,
+      body {
+        margin: 0;
+        background: var(--boot-bg);
+      }
+    </style>
+
+    <!--
+      Titel, Favicon und Theme-Farben sind im Admin pflegbar und liegen in der
+      Datenbank. Der echte Wert steht erst fest, wenn Bundle geladen UND
+      Supabase geantwortet hat - bis dahin saehe man den Fallback bzw. eine
+      weisse, themefremde Flaeche. Deshalb wird der zuletzt bekannte Wert
+      gespiegelt und hier vor dem ersten Paint gesetzt. Geschrieben wird er in
+      src/components/ThemeProvider.tsx.
+      Muss im <head> stehen: der Body mit dem Geruest wird bei langsamem Netz
+      Stueck fuer Stueck geparst, ein Skript am Dateiende kaeme zu spaet.
     -->
     <script>
       try {
@@ -28,6 +53,10 @@
           var l = document.querySelector("link[rel~='icon']");
           if (l) l.href = f;
         }
+        var bg = localStorage.getItem("site_theme_background");
+        if (bg) document.documentElement.style.setProperty("--boot-bg", bg);
+        var card = localStorage.getItem("site_theme_card_bg");
+        if (card) document.documentElement.style.setProperty("--boot-card", card);
       } catch (e) {
         /* localStorage gesperrt (Private Mode) - dann bleibt der Fallback stehen */
       }
@@ -54,7 +83,182 @@
 </head>
 
   <body>
-    <div id="root"></div>
+    <!--
+      Statisches Gerüst statt leerem #root: Bisher war #root leer, bis das
+      JS-Bundle geladen war - man sah eine weisse Seite ohne Theme. Hier stehen
+      nur Platzhalter in Groesse/Rahmen der spaeteren Elemente (Kreis 5rem,
+      h1 2rem, Bio 1.42rem, Karten wie .link-card mit 0.75rem/1rem Innenabstand).
+      Kein Spinner, kein Text. React ersetzt den Inhalt beim Mounten.
+      Masse deckungsgleich mit LinkCardSkeleton in src/pages/Index.tsx.
+    -->
+    <div id="root">
+      <div
+        id="boot-skeleton"
+        style="
+          min-height: 100vh;
+          background: var(--boot-bg);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          padding: 3rem 1.25rem;
+        "
+      >
+        <div
+          style="
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 2.5rem;
+            text-align: center;
+          "
+        >
+          <div
+            style="
+              width: 5rem;
+              height: 5rem;
+              border-radius: 9999px;
+              background: var(--boot-card);
+              border: 1px solid var(--boot-border);
+              margin-bottom: 1rem;
+            "
+          ></div>
+          <div
+            style="
+              height: 2rem;
+              width: 10rem;
+              border-radius: 2px;
+              background: var(--boot-card);
+              margin-bottom: 0.5rem;
+            "
+          ></div>
+          <div
+            style="height: 1.42rem; width: 251px; max-width: 100%; border-radius: 2px; background: var(--boot-card);"
+          ></div>
+          <div
+            style="height: 1.42rem; width: 180px; max-width: 100%; border-radius: 2px; background: var(--boot-card);"
+          ></div>
+        </div>
+
+        <div
+          style="
+            width: 100%;
+            max-width: 28rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+          "
+        >
+          <div
+            style="
+              background: var(--boot-card);
+              border: 1px solid var(--boot-border);
+              border-radius: 0.25rem;
+              padding: 0.75rem 1rem;
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+            "
+          >
+            <div style="display: flex; flex-direction: column;">
+              <div
+                style="height: 15px; width: 40px; margin-bottom: 4px; border-radius: 2px; background: var(--boot-muted);"
+              ></div>
+              <div
+                style="height: 24px; width: 160px; border-radius: 2px; background: var(--boot-muted);"
+              ></div>
+              <div
+                style="height: 16px; width: 112px; margin-top: 4px; border-radius: 2px; background: var(--boot-muted);"
+              ></div>
+            </div>
+            <div
+              style="height: 16px; width: 16px; border-radius: 2px; background: var(--boot-muted);"
+            ></div>
+          </div>
+
+          <div
+            style="
+              background: var(--boot-card);
+              border: 1px solid var(--boot-border);
+              border-radius: 0.25rem;
+              padding: 0.75rem 1rem;
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+            "
+          >
+            <div style="display: flex; flex-direction: column;">
+              <div
+                style="height: 15px; width: 40px; margin-bottom: 4px; border-radius: 2px; background: var(--boot-muted);"
+              ></div>
+              <div
+                style="height: 24px; width: 160px; border-radius: 2px; background: var(--boot-muted);"
+              ></div>
+              <div
+                style="height: 16px; width: 112px; margin-top: 4px; border-radius: 2px; background: var(--boot-muted);"
+              ></div>
+            </div>
+            <div
+              style="height: 16px; width: 16px; border-radius: 2px; background: var(--boot-muted);"
+            ></div>
+          </div>
+
+          <div
+            style="
+              background: var(--boot-card);
+              border: 1px solid var(--boot-border);
+              border-radius: 0.25rem;
+              padding: 0.75rem 1rem;
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+            "
+          >
+            <div style="display: flex; flex-direction: column;">
+              <div
+                style="height: 15px; width: 40px; margin-bottom: 4px; border-radius: 2px; background: var(--boot-muted);"
+              ></div>
+              <div
+                style="height: 24px; width: 160px; border-radius: 2px; background: var(--boot-muted);"
+              ></div>
+              <div
+                style="height: 16px; width: 112px; margin-top: 4px; border-radius: 2px; background: var(--boot-muted);"
+              ></div>
+            </div>
+            <div
+              style="height: 16px; width: 16px; border-radius: 2px; background: var(--boot-muted);"
+            ></div>
+          </div>
+
+          <div
+            style="
+              background: var(--boot-card);
+              border: 1px solid var(--boot-border);
+              border-radius: 0.25rem;
+              padding: 0.75rem 1rem;
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+            "
+          >
+            <div style="display: flex; flex-direction: column;">
+              <div
+                style="height: 15px; width: 40px; margin-bottom: 4px; border-radius: 2px; background: var(--boot-muted);"
+              ></div>
+              <div
+                style="height: 24px; width: 160px; border-radius: 2px; background: var(--boot-muted);"
+              ></div>
+              <div
+                style="height: 16px; width: 112px; margin-top: 4px; border-radius: 2px; background: var(--boot-muted);"
+              ></div>
+            </div>
+            <div
+              style="height: 16px; width: 16px; border-radius: 2px; background: var(--boot-muted);"
+            ></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
