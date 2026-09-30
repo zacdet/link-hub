@@ -12,7 +12,9 @@ export function StandardLinkCard({ link }: { link: Link }) {
     >
       <div className="flex flex-col">
         <span className="font-mono-label text-muted-foreground mb-1">LINK</span>
-        <h3 className="text-base font-medium text-foreground">{link.title}</h3>
+        {/* Farbe kommt aus .link-card (src/index.css), damit der optionale
+            Key link_card_text greift und ohne ihn exakt --foreground gilt. */}
+        <h3 className="text-base font-medium">{link.title}</h3>
         {link.subtitle && (
           <p className="text-xs text-muted-foreground mt-1">{link.subtitle}</p>
         )}

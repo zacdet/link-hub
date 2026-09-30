@@ -16,7 +16,9 @@ export function DocumentLinkCard({ link }: { link: Link }) {
         <span className="font-mono-label text-muted-foreground mb-1">
           PDF DOKUMENT
         </span>
-        <h3 className="text-base font-medium text-foreground">{link.title}</h3>
+        {/* Farbe kommt aus .link-card (src/index.css), damit der optionale
+            Key link_card_text greift und ohne ihn exakt --foreground gilt. */}
+        <h3 className="text-base font-medium">{link.title}</h3>
         {(link.subtitle || link.file_size) && (
           <div className="flex gap-3 mt-1">
             {link.file_size && (

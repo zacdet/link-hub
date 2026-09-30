@@ -79,6 +79,11 @@
 
   .link-card {
     @apply bg-card border border-border transition-all duration-400 cursor-pointer;
+    /* Textfarbe der Karten-Titel. Optional pro Mandant ueber
+       site_settings.link_card_text steuerbar (ThemeProvider setzt dafuer
+       --link-card-text); ohne diesen Key bleibt es exakt beim bisherigen
+       --foreground. */
+    color: hsl(var(--link-card-text, var(--foreground)));
   }
 
   .link-card:hover {

@@ -66,7 +66,9 @@ export function MusicLinkCard({ link }: { link: Link }) {
           <span className="font-mono-label text-muted-foreground mb-1">
             {spotify ? "SPOTIFY" : "AUDIO"}
           </span>
-          <h3 className="text-base font-medium text-foreground">{link.title}</h3>
+          {/* Farbe kommt aus .link-card (src/index.css), damit der optionale
+              Key link_card_text greift und ohne ihn exakt --foreground gilt. */}
+          <h3 className="text-base font-medium">{link.title}</h3>
           {(link.subtitle || link.duration) && (
             <p className="text-muted-foreground text-sm mt-1">
               {link.subtitle}

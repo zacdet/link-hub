@@ -37,6 +37,23 @@ function adjustLightness(hsl: string, amount: number): string {
   return `${h} ${s}% ${l}%`;
 }
 
+// Generische CSS-Familien: dafuer gibt es kein Webfont zum Nachladen.
+const GENERIC_FONT_FAMILIES = new Set([
+  "serif",
+  "sans-serif",
+  "monospace",
+  "cursive",
+  "fantasy",
+  "system-ui",
+  "ui-serif",
+  "ui-sans-serif",
+  "ui-monospace",
+  "ui-rounded",
+  "inherit",
+  "initial",
+  "unset",
+]);
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // Aus dem lokalen Spiegel (src/lib/localCache.ts), damit das Theme bei
   // Wiederbesuchen sofort steht und nicht erst nach der Supabase-Antwort sprang.
@@ -74,6 +91,25 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       /* siehe oben */
     }
   }, [settings?.favicon]);
+
+  // Eine im Admin gewaehlte Schrift (theme_font) liegt in der Datenbank, im
+  // index.html sind aber nur die Standardschriften verlinkt. Ohne das
+  // Nachladen faellt z. B. "Source Sans Pro" still auf die Systemschrift
+  // zurueck. Fehlt der Key, passiert nichts (heutiges Verhalten).
+  useEffect(() => {
+    const font = settings?.theme_font?.trim();
+    if (!font || GENERIC_FONT_FAMILIES.has(font.toLowerCase())) return;
+    const id = `google-font-${font.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+    if (document.getElementById(id)) return;
+    const link = document.createElement("link");
+    link.id = id;
+    link.rel = "stylesheet";
+    link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(font).replace(
+      /%20/g,
+      "+"
+    )}&display=swap`;
+    document.head.appendChild(link);
+  }, [settings?.theme_font]);
 
   // Hintergrund-/Card-Farben spiegeln (analog site_title), damit das statische
   // Geraest in index.html schon vor dem ersten Paint im richtigen Theme
@@ -149,6 +185,18 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
+    // Textfarbe der Link-Karten-Titel. Eigener, optionaler Key (der bestehende
+    // theme_card_text wirkt im Ist-Code nur auf --card-foreground, das die
+    // Karten nicht nutzen). Fehlt der Key, greift in .link-card weiterhin
+    // --foreground - also exakt das bisherige Verhalten.
+    const linkCardText = settings.link_card_text;
+    if (linkCardText) {
+      const hsl = hexToHsl(linkCardText);
+      if (hsl) {
+        root.style.setProperty("--link-card-text", hsl);
+      }
+    }
+
     // Hover/Accent color
     const accent = settings.theme_accent;
     if (accent) {
@@ -198,6 +246,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       root.style.removeProperty("--popover");
       root.style.removeProperty("--radius");
       root.style.removeProperty("--font-body");
+      root.style.removeProperty("--link-card-text");
       root.style.fontFamily = "";
     };
   }, [settings]);

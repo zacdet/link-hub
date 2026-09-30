@@ -3,6 +3,7 @@ import { useLinksWithCache, useSiteSettingsWithCache } from "@/lib/localCache";
 import { LinkCard } from "@/components/LinkCard";
 import { ThemedBackground } from "@/components/ThemedBackground";
 import { is3DVariant, type ThemeVariant } from "@/lib/themeDefaults";
+import { parseFooterLinks } from "@/lib/footerLinks";
 import { Link } from "react-router-dom";
 import { Settings } from "lucide-react";
 
@@ -60,9 +61,14 @@ const Index = () => {
   const { data: settings, isLoading: settingsLoading } = useSiteSettingsWithCache();
   const { data: isAdmin } = useIsAdmin();
 
+  // Werte sind alle optional: fehlt ein Key, gilt exakt das bisherige
+  // Verhalten (Instanz link-hub bleibt damit optisch unveraendert).
   const profileName = settings?.profile_name || "Your Name";
   const profileBio = settings?.profile_bio || "";
   const profileImage = settings?.profile_image || "https://picsum.photos/200/200";
+  const profileLink = settings?.profile_link?.trim() || "";
+  const footerLinks = parseFooterLinks(settings?.footer_links);
+  const maxWidth = settings?.layout_max_width?.trim() || "";
 
   const variant = (settings?.theme_variant as ThemeVariant) || "standard";
   const is3D = is3DVariant(variant);
@@ -105,7 +111,18 @@ const Index = () => {
               </div>
             </div>
             <h1 className="text-2xl font-light tracking-tight mb-2 text-foreground">
-              {profileName}
+              {profileLink ? (
+                <a
+                  href={profileLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:underline underline-offset-4"
+                >
+                  {profileName}
+                </a>
+              ) : (
+                profileName
+              )}
             </h1>
             {profileBio && (
               <p className="text-muted-foreground max-w-[32ch] text-sm leading-relaxed text-pretty italic">
@@ -117,7 +134,10 @@ const Index = () => {
       </header>
 
       {/* Links */}
-      <main className="relative z-10 w-full max-w-md flex flex-col gap-3">
+      <main
+        className="relative z-10 w-full max-w-md flex flex-col gap-3"
+        style={maxWidth ? { maxWidth } : undefined}
+      >
         {linksLoading ? (
           <>
             <LinkCardSkeleton />
@@ -135,10 +155,28 @@ const Index = () => {
         )}
       </main>
 
-      <footer className="mt-auto pt-12 pb-2 select-none" aria-hidden="true">
-        <span className="text-[10px] tracking-widest text-background">
-          developed by zacdet
-        </span>
+      <footer className="mt-auto pt-12 pb-2 select-none">
+        {footerLinks.length > 0 ? (
+          // Optionaler Footer: Farbe ueber Theme-Text (--foreground). Ohne den
+          // Key footer_links bleibt der bisherige Footer stehen.
+          <nav className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-foreground">
+            {footerLinks.map((link) => (
+              <a
+                key={`${link.label}-${link.url}`}
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:underline underline-offset-4"
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
+        ) : (
+          <span className="text-[10px] tracking-widest text-background" aria-hidden="true">
+            developed by zacdet
+          </span>
+        )}
       </footer>
     </div>
   );
