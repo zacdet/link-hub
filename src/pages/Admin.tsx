@@ -43,6 +43,7 @@ import { ArrowLeft, Plus, Trash2, LogOut, GripVertical } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { Database } from "@/integrations/supabase/types";
 import { THEME_VARIANTS, DEFAULT_DESIGN, type ThemeVariant } from "@/lib/themeDefaults";
+import { tenantStoragePath, tenantUpdate } from "@/lib/tenantDb";
 
 type LinkType = Database["public"]["Enums"]["link_type"];
 
@@ -208,7 +209,7 @@ export default function Admin() {
       supabase.auth.getUser().then(({ data: { user } }) => {
         if (!user) navigate("/auth");
         else {
-          toast.error("Kein Admin-Zugang");
+          toast.error("Kein Admin-Zugang für diese Instanz");
           navigate("/");
         }
       });
@@ -338,7 +339,7 @@ export default function Admin() {
     if (!file) return;
 
     const ext = file.name.split(".").pop();
-    const path = `${Date.now()}.${ext}`;
+    const path = tenantStoragePath(`${Date.now()}.${ext}`);
     const { error } = await supabase.storage.from("uploads").upload(path, file, {
       contentType: file.type || "application/octet-stream",
     });
@@ -357,9 +358,10 @@ export default function Admin() {
       );
       // If the link already exists in the DB, persist file_url immediately
       if (editingLink.id) {
-        const { error: updateError } = await supabase
-          .from("links")
-          .update({ file_url: publicUrl, file_size: fileSize })
+        const { error: updateError } = await tenantUpdate("links", {
+          file_url: publicUrl,
+          file_size: fileSize,
+        })
           .eq("id", editingLink.id);
         if (updateError) {
           toast.error(`Speichern fehlgeschlagen: ${updateError.message}`);
