@@ -25,6 +25,7 @@ export type Database = {
           sort_order: number
           subtitle: string | null
           target_date: string | null
+          tenant_id: string
           title: string
           type: Database["public"]["Enums"]["link_type"]
           updated_at: string
@@ -40,6 +41,7 @@ export type Database = {
           sort_order?: number
           subtitle?: string | null
           target_date?: string | null
+          tenant_id?: string
           title: string
           type?: Database["public"]["Enums"]["link_type"]
           updated_at?: string
@@ -55,6 +57,7 @@ export type Database = {
           sort_order?: number
           subtitle?: string | null
           target_date?: string | null
+          tenant_id?: string
           title?: string
           type?: Database["public"]["Enums"]["link_type"]
           updated_at?: string
@@ -66,20 +69,44 @@ export type Database = {
         Row: {
           id: string
           key: string
+          tenant_id: string
           updated_at: string
           value: string
         }
         Insert: {
           id?: string
           key: string
+          tenant_id?: string
           updated_at?: string
           value: string
         }
         Update: {
           id?: string
           key?: string
+          tenant_id?: string
           updated_at?: string
           value?: string
+        }
+        Relationships: []
+      }
+      tenants: {
+        Row: {
+          created_at: string
+          domain: string | null
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          domain?: string | null
+          id: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          domain?: string | null
+          id?: string
+          name?: string
         }
         Relationships: []
       }
@@ -87,16 +114,19 @@ export type Database = {
         Row: {
           id: string
           role: Database["public"]["Enums"]["app_role"]
+          tenant_id: string
           user_id: string
         }
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
+          tenant_id?: string
           user_id: string
         }
         Update: {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
+          tenant_id?: string
           user_id?: string
         }
         Relationships: []
@@ -109,6 +139,14 @@ export type Database = {
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      has_tenant_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _tenant: string
           _user_id: string
         }
         Returns: boolean
