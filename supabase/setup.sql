@@ -20,15 +20,12 @@
 --  bestehende alte Installation auf denselben Stand).
 -- ============================================================================
 
--- 1) Enum-Typen ---------------------------------------------------------------
-do $$ begin
-  if not exists (select 1 from pg_type where typname = 'link_type') then
-    create type public.link_type as enum ('music', 'document', 'link', 'timer');
-  end if;
-  if not exists (select 1 from pg_type where typname = 'app_role') then
-    create type public.app_role as enum ('admin', 'user');
-  end if;
-end $$;
+-- 1) Rollen und Typen ----------------------------------------------------------
+-- Bewusst KEINE Enum-Typen: Bestands-Installationen haben user_roles.role und
+-- links.type als `text`, und die Migration
+-- supabase/migrations/20260930000000_multi_tenant.sql erwartet/erzeugt keine
+-- Enum-Typen. Einspielen dieses Skripts und Upgrade einer Bestands-DB landen
+-- damit auf demselben Schema.
 
 -- 2) Tenants ------------------------------------------------------------------
 create table if not exists public.tenants (
@@ -56,7 +53,7 @@ create table if not exists public.links (
   title       text not null,
   subtitle    text,
   url         text,
-  type        link_type not null default 'link',
+  type        text not null default 'link',
   file_url    text,
   file_size   text,
   duration    text,
@@ -80,7 +77,7 @@ create table if not exists public.site_settings (
 create table if not exists public.user_roles (
   id        uuid not null default gen_random_uuid() primary key,
   user_id   uuid references auth.users(id) on delete cascade not null,
-  role      app_role not null,
+  role      text not null,
   tenant_id text not null default 'link-hub' references public.tenants(id),
   unique (user_id, role, tenant_id)
 );
@@ -169,7 +166,60 @@ alter table public.site_settings enable row level security;
 alter table public.user_roles    enable row level security;
 
 -- 5) Rollen-Pruefung (SECURITY DEFINER -> umgeht RLS sauber) ------------------
-create or replace function public.has_role(_user_id uuid, _role app_role)
+-- Erst alle Policies der drei Tabellen entfernen: alte Policies rufen
+-- has_role/has_tenant_role auf und wuerden das Ersetzen der Funktionen
+-- blockieren (Details siehe supabase/migrations/20260930000000_multi_tenant.sql).
+do $$
+declare
+  p record;
+begin
+  for p in
+    select tablename, policyname
+      from pg_policies
+     where schemaname = 'public'
+       and tablename in ('links', 'site_settings', 'user_roles')
+  loop
+    execute format('drop policy if exists %I on public.%I', p.policyname, p.tablename);
+  end loop;
+
+  for p in
+    select policyname
+      from pg_policies
+     where schemaname = 'storage'
+       and tablename = 'objects'
+       and (
+         policyname in (
+           'Anyone can view uploads',
+           'Admins can upload files',
+           'Admins can delete uploads'
+         )
+         or coalesce(qual, '') || ' ' || coalesce(with_check, '') ~ 'has_(tenant_)?role\('
+       )
+  loop
+    execute format('drop policy if exists %I on storage.objects', p.policyname);
+  end loop;
+end $$;
+
+-- Defensiv: alte Ueberladungen (z. B. mit Enum-Parameter aus frueheren
+-- Staenden) entfernen, damit die Policies unten eindeutig aufloesen.
+do $$
+declare
+  f record;
+begin
+  for f in
+    select n.nspname,
+           p.proname,
+           pg_get_function_identity_arguments(p.oid) as args
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname in ('has_role', 'has_tenant_role')
+  loop
+    execute format('drop function if exists %I.%I(%s)', f.nspname, f.proname, f.args);
+  end loop;
+end $$;
+
+create or replace function public.has_role(_user_id uuid, _role text)
 returns boolean
 language sql
 stable
@@ -183,7 +233,7 @@ $$;
 
 create or replace function public.has_tenant_role(
   _user_id uuid,
-  _role    app_role,
+  _role    text,
   _tenant  text
 )
 returns boolean
@@ -200,7 +250,9 @@ as $$
   );
 $$;
 
-grant execute on function public.has_tenant_role(uuid, public.app_role, text)
+grant execute on function public.has_role(uuid, text)
+  to anon, authenticated;
+grant execute on function public.has_tenant_role(uuid, text, text)
   to anon, authenticated;
 
 -- 6) updated_at automatisch pflegen ------------------------------------------

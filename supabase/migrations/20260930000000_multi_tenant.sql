@@ -12,6 +12,12 @@
 --    * Trigger handle_new_tenant: Default-site_settings fuer jeden neuen Tenant
 --    * Funktion public.create_tenant(id, name, domain): neuen Tenant anlegen
 --
+--  ROLLE IST UEBERALL text
+--    Bestands-Installationen haben user_roles.role als `text`; es gibt KEIN
+--    Enum fuer die Rolle. Diese Migration legt deshalb keine Typen an und
+--    erwartet keine - alle Rollen-Pruefungen laufen mit text-Parametern.
+--    (Das gilt genauso fuer die Typ-Spalte von links: sie bleibt text.)
+--
 --  AUSROLL-REIHENFOLGE (wichtig!)
 --    1. Diese Migration einspielen.
 --    2. Den tenant-faehigen Code deployen (liest/schreibt mit tenant_id).
@@ -23,7 +29,10 @@
 --    oeffentlich auf den schon deployten Instanzen.
 --
 --  Idempotent (IF NOT EXISTS / DROP ... IF EXISTS / ON CONFLICT) und innerhalb
---  einer Transaktion ausfuehrbar.
+--  einer Transaktion ausfuehrbar. Robuste Reihenfolge: erst ALLE Policies der
+--  betroffenen Tabellen entfernen (die alten rufen has_role/has_tenant_role
+--  auf), dann die Funktionen neu anlegen, dann die Policies neu. Kein
+--  `drop ... cascade`, damit nichts still verschwindet.
 --
 --  Hinweis zu den DEFAULTs: tenant_id behaelt bewusst DEFAULT 'link-hub'.
 --  Alter, noch deployter Code schreibt ohne tenant_id und landet damit weiter
@@ -63,6 +72,11 @@ alter table public.site_settings
   add column if not exists tenant_id text not null default 'link-hub' references public.tenants(id);
 alter table public.user_roles
   add column if not exists tenant_id text not null default 'link-hub' references public.tenants(id);
+
+-- Repo und Live-Installation gleichziehen: die Live-DB hat diese Spalte
+-- bereits, in den Repo-Migrationen fehlt sie. Auf Bestands-DBs ein No-op.
+alter table public.links
+  add column if not exists target_date timestamptz;
 
 -- Indizes fuer die mandantenfaehige Abfrage; site_settings ist durch den
 -- Unique-Constraint (tenant_id, key) abgedeckt, user_roles nicht (dort fuehrt
@@ -137,11 +151,91 @@ begin
   end if;
 end $$;
 
--- 4) Rollen-Pruefung pro Tenant ---------------------------------------------
--- has_role bleibt unveraendert bestehen (alter Code nutzt sie weiter).
+-- 4) Alte Policies entfernen - VOR den Funktionen ----------------------------
+-- Die Live-DB wurde moeglicherweise per supabase/setup.sql statt per Migration
+-- angelegt; deshalb alle Policies dieser drei Tabellen entfernen statt nur
+-- einzelne Namen zu droppen. Reihenfolge ist Pflicht: die alten Policies rufen
+-- has_role/has_tenant_role auf, solange sie existieren, laesst sich keine
+-- dieser Funktionen ersetzen.
+do $$
+declare
+  p record;
+begin
+  for p in
+    select tablename, policyname
+      from pg_policies
+     where schemaname = 'public'
+       and tablename in ('links', 'site_settings', 'user_roles')
+  loop
+    execute format('drop policy if exists %I on public.%I', p.policyname, p.tablename);
+  end loop;
+end $$;
+
+-- Storage: nur die eigenen Upload-Policies entfernen - plus alle fremd
+-- benannten Policies auf storage.objects, die auf die Rollen-Funktionen
+-- verweisen (sonst haengen sie an den Funktionen aus Abschnitt 5). Fremde
+-- Storage-Policies ohne Rollen-Bezug bleiben unangetastet.
+do $$
+declare
+  p record;
+begin
+  for p in
+    select policyname
+      from pg_policies
+     where schemaname = 'storage'
+       and tablename = 'objects'
+       and (
+         policyname in (
+           'Anyone can view uploads',
+           'Admins can upload files',
+           'Admins can delete uploads'
+         )
+         or coalesce(qual, '') || ' ' || coalesce(with_check, '') ~ 'has_(tenant_)?role\('
+       )
+  loop
+    execute format('drop policy if exists %I on storage.objects', p.policyname);
+  end loop;
+end $$;
+
+-- 5) Rollen-Pruefung pro Tenant (Rolle als text) -----------------------------
+-- Defensiv: alle alten Ueberladungen dieser beiden Funktionen entfernen
+-- (z. B. eine fruehere Signatur mit Enum-Parameter). Zu diesem Zeitpunkt
+-- haengt keine Policy mehr daran (siehe Abschnitt 4).
+do $$
+declare
+  f record;
+begin
+  for f in
+    select n.nspname,
+           p.proname,
+           pg_get_function_identity_arguments(p.oid) as args
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname in ('has_role', 'has_tenant_role')
+  loop
+    execute format('drop function if exists %I.%I(%s)', f.nspname, f.proname, f.args);
+  end loop;
+end $$;
+
+-- has_role bleibt bestehen (alter Code nutzt sie weiter), Rolle als text.
+create or replace function public.has_role(_user_id uuid, _role text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.user_roles
+     where user_id = _user_id
+       and role = _role
+  );
+$$;
+
 create or replace function public.has_tenant_role(
   _user_id uuid,
-  _role    public.app_role,
+  _role    text,
   _tenant  text
 )
 returns boolean
@@ -158,27 +252,12 @@ as $$
   );
 $$;
 
-grant execute on function public.has_tenant_role(uuid, public.app_role, text)
+grant execute on function public.has_role(uuid, text)
+  to anon, authenticated;
+grant execute on function public.has_tenant_role(uuid, text, text)
   to anon, authenticated;
 
--- 5) RLS-Policies fuer links / site_settings / user_roles -------------------
--- Die Live-DB wurde moeglicherweise per supabase/setup.sql statt per Migration
--- angelegt; deshalb alle Policies dieser drei Tabellen entfernen statt nur
--- einzelne Namen zu droppen.
-do $$
-declare
-  p record;
-begin
-  for p in
-    select tablename, policyname
-      from pg_policies
-     where schemaname = 'public'
-       and tablename in ('links', 'site_settings', 'user_roles')
-  loop
-    execute format('drop policy if exists %I on public.%I', p.policyname, p.tablename);
-  end loop;
-end $$;
-
+-- 6) RLS-Policies fuer links / site_settings / user_roles -------------------
 -- links ---------------------------------------------------------------------
 create policy "Anyone can view active links" on public.links
   for select using (is_active = true);
@@ -224,30 +303,10 @@ create policy "Users can view own roles" on public.user_roles
   for select to authenticated
   using (auth.uid() = user_id);
 
--- 6) Storage: Uploads liegen unter <tenant_id>/<datei> ----------------------
+-- 7) Storage: Uploads liegen unter <tenant_id>/<datei> ----------------------
 insert into storage.buckets (id, name, public)
 values ('uploads', 'uploads', true)
 on conflict (id) do update set public = true;
-
--- Nur die eigenen Upload-Policies entfernen, keine fremden storage-Policies.
-do $$
-declare
-  p record;
-begin
-  for p in
-    select policyname
-      from pg_policies
-     where schemaname = 'storage'
-       and tablename = 'objects'
-       and policyname in (
-         'Anyone can view uploads',
-         'Admins can upload files',
-         'Admins can delete uploads'
-       )
-  loop
-    execute format('drop policy if exists %I on storage.objects', p.policyname);
-  end loop;
-end $$;
 
 -- Oeffentliches Lesen bleibt erhalten.
 create policy "Anyone can view uploads" on storage.objects
@@ -275,8 +334,8 @@ create policy "Admins can delete uploads" on storage.objects
     )
   );
 
--- 7) Trigger -----------------------------------------------------------------
--- 7a) Default-site_settings fuer jeden neuen Tenant
+-- 8) Trigger -----------------------------------------------------------------
+-- 8a) Default-site_settings fuer jeden neuen Tenant
 create or replace function public.handle_new_tenant()
 returns trigger
 language plpgsql
@@ -299,7 +358,7 @@ create trigger on_tenant_created
   after insert on public.tenants
   for each row execute function public.handle_new_tenant();
 
--- 7b) Erster Signup JE TENANT wird Admin
+-- 8b) Erster Signup JE TENANT wird Admin
 create or replace function public.handle_first_admin()
 returns trigger
 language plpgsql
@@ -332,7 +391,7 @@ create trigger on_first_admin_assignment
   after insert on auth.users
   for each row execute function public.handle_first_admin();
 
--- 8) Neuen Tenant anlegen ----------------------------------------------------
+-- 9) Neuen Tenant anlegen ----------------------------------------------------
 -- Nur service_role/postgres: der Aufruf legt ueber den Trigger on_tenant_created
 -- automatisch die Default-site_settings an.
 create or replace function public.create_tenant(

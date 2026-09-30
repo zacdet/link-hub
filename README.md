@@ -152,6 +152,65 @@ Grund: Der alte, noch nicht mandantenfähige Code kennt `tenant_id` nicht und
 würde öffentlich die Links **aller** Trees anzeigen. Deshalb zuerst die
 DB-Umstellung, dann den neuen Code deployen, dann den zweiten Tree anlegen.
 
+### Umstellung einer bestehenden Installation (Live-DB)
+
+`supabase/migrations/20260930000000_multi_tenant.sql` ist für Bestands-DBs
+geschrieben, in denen `user_roles.role` und `links.type` **`text`** sind (keine
+Enum-Typen) und `links.target_date` bereits existiert. Sie ist idempotent
+(mehrfach ausführbar) und legt keine neuen Typen an.
+
+**1. Vorab-Check** (im SQL-Editor, nur lesend):
+
+```sql
+select table_name, column_name, data_type, is_nullable
+  from information_schema.columns
+ where table_schema = 'public'
+   and table_name in ('links', 'site_settings', 'user_roles')
+ order by table_name, ordinal_position;
+
+select p.proname, pg_get_function_identity_arguments(p.oid) as args
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and p.proname in ('has_role', 'has_tenant_role');
+
+select schemaname, tablename, policyname from pg_policies
+ where (schemaname, tablename) in
+   (('public','links'), ('public','site_settings'), ('public','user_roles'), ('storage','objects'));
+
+select (select count(*) from public.links)         as links,
+       (select count(*) from public.site_settings) as settings,
+       (select count(*) from public.user_roles)    as user_roles;
+```
+
+**2. Ausführen:** den kompletten Inhalt von
+`supabase/migrations/20260930000000_multi_tenant.sql` im SQL-Editor einfügen
+und starten (alternativ `supabase db push`). Läuft ohne Fehler durch = fertig.
+
+**3. Kontroll-Query** danach – alle Bestandszeilen müssen in `link-hub` stehen,
+es darf nichts gelöscht sein:
+
+```sql
+select tenant_id, count(*) from public.links group by 1;
+select tenant_id, count(*) from public.site_settings group by 1;
+select tenant_id, role, count(*) from public.user_roles group by 1, 2;
+```
+
+**4.** Erst danach den tenant-fähigen Code deployen, dann weitere Trees anlegen.
+
+### Lokaler Nachweis ohne Live-DB
+
+`supabase/tests/multi_tenant_check.mjs` baut in PGlite (WASM-PostgreSQL) eine
+Test-DB im Ist-Zustand der Live-Installation nach (`role`/`type` als `text`,
+`target_date` vorhanden, 8 Links, 1 Admin, Supabase-Stubs für `auth`/`storage`),
+spielt die Migration zweimal ein, prüft die RLS-Isolation mit vier Tenants und
+vergleicht `supabase/setup.sql` (Neuinstallation) mit dem Ergebnis der
+Bestands-DB + Migration. PGlite liegt bewusst nicht im Repo:
+
+```bash
+PGLITE_BASE=/pfad/mit/node_modules/package.json node supabase/tests/multi_tenant_check.mjs
+```
+
+Referenzlauf: `supabase/tests/multi_tenant_check.out.txt` (274/274 Prüfungen OK).
+
 ### Checkliste „Neuen Tree hinzufügen"
 
 Kein Code, keine Migration – nur diese fünf Schritte:
