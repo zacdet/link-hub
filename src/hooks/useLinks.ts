@@ -1,5 +1,12 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  tenantDelete,
+  tenantInsert,
+  tenantSelect,
+  tenantUpdate,
+  tenantUpsert,
+} from "@/lib/tenantDb";
 import type { Database } from "@/integrations/supabase/types";
 
 type Link = Database["public"]["Tables"]["links"]["Row"];
@@ -9,10 +16,9 @@ export function useLinks() {
   return useQuery({
     queryKey: ["links"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("links")
-        .select("*")
-        .order("sort_order", { ascending: true });
+      const { data, error } = await tenantSelect("links").order("sort_order", {
+        ascending: true,
+      });
       if (error) throw error;
       return data as Link[];
     },
@@ -23,7 +29,7 @@ export function useSiteSettings() {
   return useQuery({
     queryKey: ["site_settings"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("site_settings").select("*");
+      const { data, error } = await tenantSelect("site_settings");
       if (error) throw error;
       const settings: Record<string, string> = {};
       data.forEach((s) => (settings[s.key] = s.value));
@@ -38,9 +44,9 @@ export function useIsAdmin() {
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return false;
-      const { data } = await supabase
-        .from("user_roles")
-        .select("role")
+      // Admin ist man nur für den eigenen Mandanten — eine Admin-Rolle in
+      // einer anderen Instanz zählt hier nicht.
+      const { data } = await tenantSelect("user_roles")
         .eq("user_id", user.id)
         .eq("role", "admin")
         .maybeSingle();
@@ -54,13 +60,10 @@ export function useUpsertLink() {
   return useMutation({
     mutationFn: async (link: LinkInsert & { id?: string }) => {
       if (link.id) {
-        const { error } = await supabase
-          .from("links")
-          .update(link)
-          .eq("id", link.id);
+        const { error } = await tenantUpdate("links", link).eq("id", link.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("links").insert(link);
+        const { error } = await tenantInsert("links", link);
         if (error) throw error;
       }
     },
@@ -72,7 +75,7 @@ export function useDeleteLink() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("links").delete().eq("id", id);
+      const { error } = await tenantDelete("links").eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["links"] }),
@@ -83,7 +86,7 @@ export function useUpdateLinksOrder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (updates: Link[]) => {
-      const { error } = await supabase.from("links").upsert(updates);
+      const { error } = await tenantUpsert("links", updates);
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["links"] }),
@@ -95,15 +98,11 @@ export function useUpdateSetting() {
   return useMutation({
     mutationFn: async ({ key, value }: { key: string; value: string }) => {
       // Try update first, insert if not exists
-      const { data } = await supabase
-        .from("site_settings")
-        .update({ value })
+      const { data } = await tenantUpdate("site_settings", { value })
         .eq("key", key)
         .select();
       if (!data || data.length === 0) {
-        const { error } = await supabase
-          .from("site_settings")
-          .insert({ key, value });
+        const { error } = await tenantInsert("site_settings", { key, value });
         if (error) throw error;
       }
     },

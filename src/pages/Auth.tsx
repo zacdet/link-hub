@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { TENANT_ID } from "@/lib/tenant";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -17,7 +18,20 @@ export default function Auth() {
     setLoading(true);
 
     if (isSignUp) {
-      const { error } = await supabase.auth.signUp({ email, password });
+      const { error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          // Der Tenant reist im Signup-Metadatum mit: der DB-Trigger macht den
+          // ersten Signup je Tenant zum Admin. Ohne tenant_id landete der
+          // Account in der ersten Instanz.
+          data: { tenant_id: TENANT_ID },
+          // Ohne emailRedirectTo nutzt Supabase die im Projekt hinterlegte
+          // Site-URL (Instanz 1) — die Bestätigungsmail soll aber auf die
+          // Instanz zeigen, auf der registriert wurde.
+          emailRedirectTo: window.location.origin,
+        },
+      });
       setLoading(false);
       if (error) {
         toast.error(error.message);
