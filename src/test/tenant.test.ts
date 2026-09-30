@@ -20,8 +20,11 @@ describe("resolveTenantId", () => {
 });
 
 describe("TENANT_ID", () => {
-  it("ist ohne gesetzte VITE_TENANT_ID der Default 'link-hub'", () => {
-    // In der Testumgebung ist VITE_TENANT_ID nicht gesetzt (nur .env.example).
-    expect(TENANT_ID).toBe("link-hub");
+  it("spiegelt VITE_TENANT_ID (Default 'link-hub', wenn nicht gesetzt)", () => {
+    // TENANT_ID ist der aufgelöste Modulwert. In der Testumgebung liest vite
+    // die .env-Dateien des jeweiligen Ordners ein, deshalb darf hier kein
+    // festes "link-hub" erwartet werden: der Ausdruck prüft dieselbe Regel,
+    // die resolveTenantId oben für sich allein absichert.
+    expect(TENANT_ID).toBe(resolveTenantId(import.meta.env.VITE_TENANT_ID));
   });
 });
